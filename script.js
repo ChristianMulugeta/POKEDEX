@@ -23,27 +23,48 @@ async function onloadFunc(){
     loadData();
 }
 
-/*
-1. Lädt die nächsten Pokemon stückweise nach.
-2. Zeigt Spinner, prüft ob schon MAX_POKEMON geladen sind, holt neue Pokemon über fetschNextPokemon, hängt sie an ALLPOKEMON, aktualisiert offset, setzt currentPokemons und ruft renderPokemon()*auf.
-3. Versteck den "Load more" btn wenn alles geladen ist.
-4. Wartet mind. 1sek, dann Spinner aus.*/
+let isLoading = false;
+
+async function fetchJson(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return response.json();
+}
+
+function showLoadError() {
+    const messages = {
+        de: "Laden fehlgeschlagen. Bitte versuche es erneut.",
+        en: "Loading failed. Please try again.",
+        fr: "Échec du chargement. Veuillez réessayer.",
+        it: "Caricamento non riuscito. Riprova."
+    };
+    alert(messages[currentLanguage]);
+}
+
+// Erst nach einer vollständigen Seite den Offset erhöhen.
 async function loadData() {
+    if (isLoading) return;
+    if (ALLPOKEMON.length >= MAX_POKEMON) return hideLoadMore();
+    isLoading = true;
     showLoadingSpinner();
-    let startTime = Date.now();
-    if(ALLPOKEMON.length >= MAX_POKEMON) { hideLoadMore(); hideLoadingSpinner();
-        return;
+    const startTime = Date.now();
+    try {
+        const { newPokemons, limitNow } = await fetchNextPokemon();
+        ALLPOKEMON = ALLPOKEMON.concat(newPokemons);
+        offset += limitNow;
+        currentPokemons = ALLPOKEMON;
+        renderPokemon();
+        if (ALLPOKEMON.length >= MAX_POKEMON) hideLoadMore();
+        const elapsed = Date.now() - startTime;
+        if (elapsed < 1000) await sleep(1000 - elapsed);
+    } catch (error) {
+        console.error(error);
+        showLoadMore();
+        showLoadError();
+    } finally {
+        hideLoadingSpinner();
+        isLoading = false;
     }
-    let { newPokemons, limitNow} = await fetchNextPokemon();
-    ALLPOKEMON = ALLPOKEMON.concat(newPokemons);
-    offset = offset + limitNow;
-    currentPokemons = ALLPOKEMON;
-    renderPokemon();
-    if (ALLPOKEMON.length >= MAX_POKEMON) hideLoadMore();
-    let elapsed = Date.now() - startTime;
-    let minTime = 1000;
-    if (elapsed < minTime) await sleep(minTime - elapsed);
-    hideLoadingSpinner();
 }
 
 /*
@@ -55,8 +76,7 @@ async function fetchNextPokemon() {
     let remaining = MAX_POKEMON - ALLPOKEMON.length;
     let limitNow = Math.min(LIMIT, remaining);
     let url = `${BASE_URL}?limit=${limitNow}&offset=${offset}`;
-    let response = await fetch(url);
-    let data = await response.json();
+    const data = await fetchJson(url);
 
     let newPokemons = data.results;
     for (let index = 0; index < newPokemons.length; index++) {
@@ -74,10 +94,16 @@ async function fetchNextPokemon() {
 4. Ruft renderDialogTypeIcons(data) und renderStats(data) auf um Typ-Icons und Stats im Dialog anzuzeigen.
 5. Zeigt die Lightbox an und blockiert Scrollen mit no-scroll*/
 async function openFullImg(index) {
+    const pokemon = currentPokemons[index];
+    let data;
+    try {
+        data = await fetchJson(pokemon.url);
+    } catch (error) {
+        console.error(error);
+        showLoadError();
+        return;
+    }
     currentPkm = index;
-    let pokemon = currentPokemons[index];
-    let response = await fetch(pokemon.url);
-    let data = await response.json();
     currentPokemonDetails = data;
     let parts = pokemon.url.split("/");
     let pokemonIndex = parts[parts.length - 2]
@@ -97,8 +123,7 @@ async function openFullImg(index) {
 2. Holt die übersetzten Namen über loadLocalizedNames().
 3. Gibt die Typen und Namen als Objekt zurück.*/
 async function loadPokemonData(path="") {
-    let response = await fetch(path);
-    let data = await response.json();
+    const data = await fetchJson(path);
     let names = await loadLocalizedNames(data.species.url, data.name);
     return { types: data.types, names: names };
 }
@@ -112,8 +137,7 @@ async function loadLocalizedNames(speciesUrl, fallbackName) {
     let names = { de: fallbackName, en: fallbackName, fr: fallbackName, it: fallbackName };
 
     try {
-        let response = await fetch(speciesUrl);
-        let speciesData = await response.json();
+        const speciesData = await fetchJson(speciesUrl);
 
         for (let index = 0; index < speciesData.names.length; index++) {
             let nameEntry = speciesData.names[index];
@@ -258,8 +282,7 @@ function init(){
 4. openFullImg wird aufgerufen */
 function nextPokemon(event){
     event.stopPropagation();
-    currentPkm = (currentPkm + 1) % currentPokemons.length;
-    openFullImg(currentPkm);
+    openFullImg((currentPkm + 1) % currentPokemons.length);
 }
 
 /*
@@ -269,8 +292,7 @@ function nextPokemon(event){
 4. openFullImg wird aufgerufen*/
 function prevPokemon(event){
     event.stopPropagation();
-    currentPkm = (currentPkm - 1 + currentPokemons.length) % currentPokemons.length;
-    openFullImg(currentPkm)
+    openFullImg((currentPkm - 1 + currentPokemons.length) % currentPokemons.length);
 }
 
 /*
@@ -391,6 +413,7 @@ function hideLoadMore() {
 /*
 1. Zeigt den loadMoreBtn*/
 function showLoadMore(){
+    if (ALLPOKEMON.length >= MAX_POKEMON) return hideLoadMore();
     let loadMoreBtn = document.getElementById("loadMoreBtn");
     loadMoreBtn.style.display = "block";
 }
