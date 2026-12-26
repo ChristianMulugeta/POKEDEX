@@ -2,6 +2,12 @@
 
 Browse the first 151 Pokémon, search by name and compare stats in a detail view. Built with **JavaScript, HTML and CSS** using the [PokéAPI](https://pokeapi.co/).
 
+## Screenshots
+
+![German Pokédex with eight Pokémon cards and a search bar](docs/screenshots/grid.webp)
+
+![Glurak detail view showing types, attack and defence](docs/screenshots/detail.webp)
+
 ## Try it
 
 1. Open a card to see its types and stats. Use the arrows to move between entries.
