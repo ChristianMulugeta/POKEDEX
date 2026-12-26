@@ -2,6 +2,8 @@
 
 Browse the first 151 Pokémon, search by name and compare stats in a detail view. Built with **JavaScript, HTML and CSS** using the [PokéAPI](https://pokeapi.co/).
 
+[Live demo](https://christianmulugeta.github.io/POKEDEX/)
+
 ## Screenshots
 
 ![German Pokédex with eight Pokémon cards and a search bar](docs/screenshots/grid.webp)
